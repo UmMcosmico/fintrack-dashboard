@@ -1,0 +1,29 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    font-family: 'Inter', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    background-image:
+      radial-gradient(ellipse 65% 45% at 75% 0%, rgba(110, 64, 201, 0.16), transparent),
+      radial-gradient(ellipse 55% 40% at 15% 100%, rgba(32, 164, 179, 0.12), transparent);
+    background-attachment: fixed;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0b1020;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #232d4b;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #394875;
+}

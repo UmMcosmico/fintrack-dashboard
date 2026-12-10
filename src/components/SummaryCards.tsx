@@ -1,0 +1,73 @@
+import { ArrowDownRight, ArrowUpRight, PiggyBank, Wallet } from 'lucide-react';
+import { formatBRL } from '../utils/format';
+
+interface SummaryCardsProps {
+  income: number;
+  expense: number;
+  balance: number;
+  savingsRate: number;
+}
+
+export function SummaryCards({ income, expense, balance, savingsRate }: SummaryCardsProps) {
+  const cards = [
+    {
+      label: 'Saldo do Período',
+      value: formatBRL(balance),
+      hint: balance >= 0 ? 'Positivo no período' : 'Atenção: saldo negativo',
+      icon: Wallet,
+      accent: balance >= 0 ? 'text-indigo-400 bg-indigo-500/15 border-indigo-500/30' : 'text-rose-400 bg-rose-500/15 border-rose-500/30',
+      valueColor: balance >= 0 ? 'text-white' : 'text-rose-400',
+    },
+    {
+      label: 'Receitas',
+      value: formatBRL(income),
+      hint: 'Entradas registradas',
+      icon: ArrowUpRight,
+      accent: 'text-emerald-400 bg-emerald-500/15 border-emerald-500/30',
+      valueColor: 'text-emerald-300',
+    },
+    {
+      label: 'Despesas',
+      value: formatBRL(expense),
+      hint: 'Saídas registradas',
+      icon: ArrowDownRight,
+      accent: 'text-rose-400 bg-rose-500/15 border-rose-500/30',
+      valueColor: 'text-rose-300',
+    },
+    {
+      label: 'Taxa de Economia',
+      value: `${savingsRate.toFixed(1)}%`,
+      hint: savingsRate >= 20 ? 'Acima da meta de 20%' : 'Meta sugerida: 20%',
+      icon: PiggyBank,
+      accent: 'text-cyan-400 bg-cyan-500/15 border-cyan-500/30',
+      valueColor: 'text-cyan-300',
+    },
+  ];
+
+  return (
+    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      {cards.map((card) => {
+        const Icon = card.icon;
+        return (
+          <div
+            key={card.label}
+            className="rounded-2xl border border-slate-800/80 bg-[#0d1222]/85 p-5 shadow-lg shadow-black/20 backdrop-blur-sm transition hover:border-indigo-500/40"
+          >
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium uppercase tracking-wider text-slate-400">
+                {card.label}
+              </span>
+              <div className={`rounded-xl border p-2 ${card.accent}`}>
+                <Icon className="h-4 w-4" />
+              </div>
+            </div>
+            <p className={`mt-3 text-2xl font-bold tracking-tight ${card.valueColor}`}>
+              {card.value}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">{card.hint}</p>
+          </div>
+        );
+      })}
+    </section>
+  );
+}

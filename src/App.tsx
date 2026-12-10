@@ -1,0 +1,351 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Download,
+  Pencil,
+  Plus,
+  RotateCcw,
+  Search,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
+import { BudgetPanel } from './components/BudgetPanel';
+import { ChartsSection } from './components/ChartsSection';
+import { SummaryCards } from './components/SummaryCards';
+import { TransactionModal } from './components/TransactionModal';
+import { createSeedTransactions, DEFAULT_BUDGETS } from './data/seed';
+import {
+  ALL_CATEGORIES,
+  CATEGORY_COLORS,
+  type Category,
+  type Transaction,
+  type TransactionType,
+} from './types';
+import {
+  exportTransactionsCSV,
+  formatBRL,
+  formatDateBR,
+  formatMonthLabel,
+} from './utils/format';
+
+const STORAGE_KEY = 'fintrack:transactions:v1';
+
+function loadInitialTransactions(): Transaction[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createSeedTransactions();
+    const parsed = JSON.parse(raw) as Transaction[];
+    return Array.isArray(parsed) ? parsed : createSeedTransactions();
+  } catch {
+    return createSeedTransactions();
+  }
+}
+
+export function App() {
+  const [transactions, setTransactions] = useState<Transaction[]>(loadInitialTransactions);
+  const [search, setSearch] = useState('');
+  const [selectedMonth, setSelectedMonth] = useState<string>('all');
+  const [selectedType, setSelectedType] = useState<'all' | TransactionType>('all');
+  const [selectedCategory, setSelectedCategory] = useState<'all' | Category>('all');
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
+  }, [transactions]);
+
+  const availableMonths = useMemo(() => {
+    const set = new Set(transactions.map((t) => t.date.slice(0, 7)));
+    return Array.from(set).sort((a, b) => b.localeCompare(a));
+  }, [transactions]);
+
+  const filteredTransactions = useMemo(() => {
+    return transactions
+      .filter((t) => {
+        if (selectedMonth !== 'all' && !t.date.startsWith(selectedMonth)) return false;
+        if (selectedType !== 'all' && t.type !== selectedType) return false;
+        if (selectedCategory !== 'all' && t.category !== selectedCategory) return false;
+        if (search.trim()) {
+          const q = search.toLowerCase();
+          const hit =
+            t.title.toLowerCase().includes(q) ||
+            t.category.toLowerCase().includes(q) ||
+            (t.note ?? '').toLowerCase().includes(q);
+          if (!hit) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => b.date.localeCompare(a.date));
+  }, [transactions, selectedMonth, selectedType, selectedCategory, search]);
+
+  const totals = useMemo(() => {
+    let income = 0;
+    let expense = 0;
+    for (const t of filteredTransactions) {
+      if (t.type === 'income') income += t.amount;
+      else expense += t.amount;
+    }
+    const balance = income - expense;
+    const savingsRate = income > 0 ? Math.max(0, ((income - expense) / income) * 100) : 0;
+    return { income, expense, balance, savingsRate };
+  }, [filteredTransactions]);
+
+  function handleSaveTransaction(data: Omit<Transaction, 'id'>, existingId?: string) {
+    if (existingId) {
+      setTransactions((prev) =>
+        prev.map((t) => (t.id === existingId ? { ...data, id: existingId } : t))
+      );
+    } else {
+      const id =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `tx-${Date.now()}`;
+      setTransactions((prev) => [{ ...data, id }, ...prev]);
+    }
+  }
+
+  function handleDelete(id: string) {
+    setTransactions((prev) => prev.filter((t) => t.id !== id));
+  }
+
+  function handleEdit(tx: Transaction) {
+    setEditingTx(tx);
+    setIsModalOpen(true);
+  }
+
+  function handleOpenNew() {
+    setEditingTx(null);
+    setIsModalOpen(true);
+  }
+
+  function handleResetDemo() {
+    setTransactions(createSeedTransactions());
+    setSelectedMonth('all');
+    setSelectedType('all');
+    setSelectedCategory('all');
+    setSearch('');
+  }
+
+  return (
+    <div className="min-h-screen px-4 py-6 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl space-y-6">
+        {/* Header */}
+        <header className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-800/80 bg-[#0d1222]/85 p-5 backdrop-blur-sm sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-indigo-500 to-cyan-500 text-white shadow-lg shadow-indigo-500/20">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-white">FinTrack</h1>
+              <p className="text-xs text-slate-400">
+                Dashboard Financeiro Pessoal · Persistência local & exportação CSV
+              </p>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => exportTransactionsCSV(filteredTransactions)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2 text-xs font-medium text-slate-200 transition hover:border-slate-600 hover:bg-slate-800"
+            >
+              <Download className="h-3.5 w-3.5" /> Exportar CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleResetDemo}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:bg-slate-800"
+              title="Restaurar dados de demonstração"
+            >
+              <RotateCcw className="h-3.5 w-3.5" /> Dados Demo
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenNew}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-indigo-600/25 transition hover:bg-indigo-500"
+            >
+              <Plus className="h-4 w-4" /> Nova Transação
+            </button>
+          </div>
+        </header>
+
+        {/* KPI Summary Cards */}
+        <SummaryCards
+          income={totals.income}
+          expense={totals.expense}
+          balance={totals.balance}
+          savingsRate={totals.savingsRate}
+        />
+
+        {/* Interactive Charts */}
+        <ChartsSection
+          allTransactions={transactions}
+          filteredTransactions={filteredTransactions}
+        />
+
+        {/* Budgets */}
+        <BudgetPanel budgets={DEFAULT_BUDGETS} filteredTransactions={filteredTransactions} />
+
+        {/* Transactions Table & Filters */}
+        <section className="rounded-2xl border border-slate-800/80 bg-[#0d1222]/85 p-5">
+          <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+            <div>
+              <h2 className="text-base font-semibold text-white">Transações</h2>
+              <p className="text-xs text-slate-400">
+                {filteredTransactions.length} registro(s) encontrado(s)
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-500" />
+                <input
+                  type="text"
+                  placeholder="Buscar descrição..."
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  className="w-44 rounded-xl border border-slate-700 bg-[#090d18] py-2 pl-8 pr-3 text-xs text-white placeholder-slate-500 outline-none focus:border-indigo-500 sm:w-52"
+                />
+              </div>
+
+              <select
+                value={selectedMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+                className="rounded-xl border border-slate-700 bg-[#090d18] px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+              >
+                <option value="all">Todos os meses</option>
+                {availableMonths.map((ym) => (
+                  <option key={ym} value={ym}>
+                    {formatMonthLabel(ym)}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={selectedType}
+                onChange={(e) => setSelectedType(e.target.value as 'all' | TransactionType)}
+                className="rounded-xl border border-slate-700 bg-[#090d18] px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+              >
+                <option value="all">Todos os tipos</option>
+                <option value="income">Receitas</option>
+                <option value="expense">Despesas</option>
+              </select>
+
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value as 'all' | Category)}
+                className="rounded-xl border border-slate-700 bg-[#090d18] px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+              >
+                <option value="all">Todas categorias</option>
+                {ALL_CATEGORIES.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-4 overflow-x-auto">
+            {filteredTransactions.length === 0 ? (
+              <div className="py-12 text-center text-sm text-slate-500">
+                Nenhuma transação encontrada para os filtros selecionados.
+              </div>
+            ) : (
+              <table className="w-full text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+                    <th className="pb-3 font-medium">Descrição</th>
+                    <th className="pb-3 font-medium">Categoria</th>
+                    <th className="pb-3 font-medium">Data</th>
+                    <th className="pb-3 text-right font-medium">Valor</th>
+                    <th className="pb-3 text-right font-medium">Ações</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/60">
+                  {filteredTransactions.map((tx) => (
+                    <tr
+                      key={tx.id}
+                      className="transition hover:bg-slate-800/30"
+                    >
+                      <td className="py-3 pr-3">
+                        <p className="font-medium text-slate-100">{tx.title}</p>
+                        {tx.note && <p className="text-xs text-slate-500">{tx.note}</p>}
+                      </td>
+                      <td className="py-3 pr-3">
+                        <span
+                          className="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium"
+                          style={{
+                            borderColor: `${CATEGORY_COLORS[tx.category]}44`,
+                            backgroundColor: `${CATEGORY_COLORS[tx.category]}18`,
+                            color: CATEGORY_COLORS[tx.category],
+                          }}
+                        >
+                          <span
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{ backgroundColor: CATEGORY_COLORS[tx.category] }}
+                          />
+                          {tx.category}
+                        </span>
+                      </td>
+                      <td className="py-3 pr-3 font-mono text-xs text-slate-400">
+                        {formatDateBR(tx.date)}
+                      </td>
+                      <td
+                        className={`py-3 pr-3 text-right font-mono font-semibold ${
+                          tx.type === 'income' ? 'text-emerald-400' : 'text-rose-400'
+                        }`}
+                      >
+                        {tx.type === 'income' ? '+ ' : '- '}
+                        {formatBRL(tx.amount)}
+                      </td>
+                      <td className="py-3 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleEdit(tx)}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-indigo-300"
+                            title="Editar"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(tx.id)}
+                            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-800 hover:text-rose-400"
+                            title="Excluir"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </section>
+
+        <footer className="pb-4 text-center text-xs text-slate-500">
+          FinTrack · Desenvolvido por{' '}
+          <a
+            href="https://github.com/UmMcosmico"
+            target="_blank"
+            rel="noreferrer"
+            className="text-indigo-400 hover:underline"
+          >
+            Marcos Portela
+          </a>
+        </footer>
+      </div>
+
+      <TransactionModal
+        isOpen={isModalOpen}
+        editing={editingTx}
+        onClose={() => setIsModalOpen(false)}
+        onSave={handleSaveTransaction}
+      />
+    </div>
+  );
+}
+export default App;
