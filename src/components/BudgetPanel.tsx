@@ -22,6 +22,8 @@ interface BudgetPanelProps {
   goals: SavingsGoal[];
   monthlyTransactions: Transaction[];
   referenceMonth: string;
+  activeTab: 'budgets' | 'goals';
+  onTabChange: (tab: 'budgets' | 'goals') => void;
   onAddBudget: () => void;
   onEditBudget: (budget: CategoryBudget) => void;
   onDeleteBudget: (category: Category) => void;
@@ -36,6 +38,8 @@ export function BudgetPanel({
   goals,
   monthlyTransactions,
   referenceMonth,
+  activeTab,
+  onTabChange,
   onAddBudget,
   onEditBudget,
   onDeleteBudget,
@@ -44,7 +48,6 @@ export function BudgetPanel({
   onDeleteGoal,
   onDepositGoal,
 }: BudgetPanelProps) {
-  const [activeTab, setActiveTab] = useState<'budgets' | 'goals'>('budgets');
   const [depositGoalId, setDepositGoalId] = useState<string | null>(null);
   const [depositValue, setDepositValue] = useState('');
 
@@ -64,7 +67,7 @@ export function BudgetPanel({
           <div className="inline-flex rounded-xl bg-[#090d18] p-1">
             <button
               type="button"
-              onClick={() => setActiveTab('budgets')}
+              onClick={() => onTabChange('budgets')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 activeTab === 'budgets'
                   ? 'bg-indigo-600/25 text-indigo-300 ring-1 ring-indigo-500/40'
@@ -75,7 +78,7 @@ export function BudgetPanel({
             </button>
             <button
               type="button"
-              onClick={() => setActiveTab('goals')}
+              onClick={() => onTabChange('goals')}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition ${
                 activeTab === 'goals'
                   ? 'bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-500/40'

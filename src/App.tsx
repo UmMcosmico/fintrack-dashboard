@@ -11,7 +11,7 @@ import {
 import { BudgetPanel } from './components/BudgetPanel';
 import { ChartsSection } from './components/ChartsSection';
 import { GoalModal, type GoalModalMode } from './components/GoalModal';
-import { SummaryCards } from './components/SummaryCards';
+import { SummaryCards, type SummaryCardKey } from './components/SummaryCards';
 import { TransactionModal } from './components/TransactionModal';
 import {
   createSeedTransactions,
@@ -79,10 +79,13 @@ export function App() {
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<'all' | TransactionType>('all');
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category>('all');
+  const [reservedOnly, setReservedOnly] = useState(false);
+  const [activeBudgetTab, setActiveBudgetTab] = useState<'budgets' | 'goals'>('budgets');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [goalModalMode, setGoalModalMode] = useState<GoalModalMode | null>(null);
   const transactionsSectionRef = useRef<HTMLElement | null>(null);
+  const budgetSectionRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
@@ -129,12 +132,22 @@ export function App() {
   const filteredTransactions = useMemo(() => {
     return chartTransactions
       .filter((t) => {
+        if (reservedOnly) {
+          return t.category === 'Objetivos' || t.category === 'Investimentos' || Boolean(t.goalId);
+        }
         if (selectedType !== 'all' && t.type !== selectedType) return false;
         if (selectedCategory !== 'all' && t.category !== selectedCategory) return false;
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [chartTransactions, selectedType, selectedCategory]);
+  }, [chartTransactions, reservedOnly, selectedType, selectedCategory]);
+
+  const activeSummaryCard: SummaryCardKey | null = useMemo(() => {
+    if (reservedOnly) return 'reserved';
+    if (selectedCategory === 'all' && selectedType === 'income') return 'income';
+    if (selectedCategory === 'all' && selectedType === 'expense') return 'expense';
+    return null;
+  }, [reservedOnly, selectedCategory, selectedType]);
 
   const reservedBalances = useMemo(() => {
     const goalsSaved = goals.reduce((acc, g) => acc + g.savedAmount, 0);
@@ -148,7 +161,7 @@ export function App() {
     let income = 0;
     let expense = 0;
     let savedInGoals = 0;
-    for (const t of filteredTransactions) {
+    for (const t of chartTransactions) {
       if (t.type === 'income') {
         income += t.amount;
       } else {
@@ -164,7 +177,7 @@ export function App() {
     const effectiveSavings = balance + savedInGoals;
     const savingsRate = income > 0 ? Math.max(0, (effectiveSavings / income) * 100) : 0;
     return { income, expense, balance, savingsRate };
-  }, [filteredTransactions]);
+  }, [chartTransactions]);
 
   function handleSaveTransaction(data: Omit<Transaction, 'id'>, existingId?: string) {
     if (existingId) {
@@ -290,7 +303,49 @@ export function App() {
     ]);
   }
 
+  function handleSelectSummaryCard(key: SummaryCardKey) {
+    if (key === 'reserved') {
+      if (reservedOnly) {
+        setReservedOnly(false);
+        return;
+      }
+      setReservedOnly(true);
+      setSelectedType('all');
+      setSelectedCategory('all');
+      setActiveBudgetTab('goals');
+      transactionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    if (key === 'savings') {
+      setReservedOnly(false);
+      setActiveBudgetTab('goals');
+      budgetSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    setReservedOnly(false);
+    setSelectedCategory('all');
+
+    if (key === 'income') {
+      setSelectedType((prev) => (prev === 'income' ? 'all' : 'income'));
+      transactionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    if (key === 'expense') {
+      setSelectedType((prev) => (prev === 'expense' ? 'all' : 'expense'));
+      transactionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+
+    // Saldo Disponível: mostra todas as transações
+    setSelectedType('all');
+    transactionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+
   function handleSelectChartCategory(category: Category) {
+    setReservedOnly(false);
     if (selectedCategory === category) {
       setSelectedCategory('all');
       setSelectedType('all');
@@ -352,6 +407,8 @@ export function App() {
           goalsSaved={reservedBalances.goalsSaved}
           investmentsTotal={reservedBalances.investmentsTotal}
           savingsRate={totals.savingsRate}
+          activeCard={activeSummaryCard}
+          onSelectCard={handleSelectSummaryCard}
         />
 
         {/* Interactive Charts */}
@@ -363,19 +420,23 @@ export function App() {
         />
 
         {/* Budgets & Savings Goals */}
-        <BudgetPanel
-          budgets={budgets}
-          goals={goals}
-          monthlyTransactions={budgetMonthTransactions}
-          referenceMonth={budgetReferenceMonth}
-          onAddBudget={() => setGoalModalMode({ kind: 'budget' })}
-          onEditBudget={(b) => setGoalModalMode({ kind: 'budget', editing: b })}
-          onDeleteBudget={handleDeleteBudget}
-          onAddGoal={() => setGoalModalMode({ kind: 'savings' })}
-          onEditGoal={(g) => setGoalModalMode({ kind: 'savings', editing: g })}
-          onDeleteGoal={handleDeleteGoal}
-          onDepositGoal={handleDepositGoal}
-        />
+        <div ref={budgetSectionRef} className="scroll-mt-6">
+          <BudgetPanel
+            budgets={budgets}
+            goals={goals}
+            monthlyTransactions={budgetMonthTransactions}
+            referenceMonth={budgetReferenceMonth}
+            activeTab={activeBudgetTab}
+            onTabChange={setActiveBudgetTab}
+            onAddBudget={() => setGoalModalMode({ kind: 'budget' })}
+            onEditBudget={(b) => setGoalModalMode({ kind: 'budget', editing: b })}
+            onDeleteBudget={handleDeleteBudget}
+            onAddGoal={() => setGoalModalMode({ kind: 'savings' })}
+            onEditGoal={(g) => setGoalModalMode({ kind: 'savings', editing: g })}
+            onDeleteGoal={handleDeleteGoal}
+            onDepositGoal={handleDepositGoal}
+          />
+        </div>
 
         {/* Transactions Table & Filters */}
         <section
@@ -386,6 +447,28 @@ export function App() {
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-semibold text-white">Transações</h2>
+                {reservedOnly && (
+                  <button
+                    type="button"
+                    onClick={() => setReservedOnly(false)}
+                    className="rounded-full border border-violet-500/40 bg-violet-500/15 px-2.5 py-0.5 text-[11px] font-medium text-violet-300 transition hover:bg-violet-500/25"
+                  >
+                    Dinheiro Guardado (Objetivos &amp; Invest.) ×
+                  </button>
+                )}
+                {!reservedOnly && selectedType !== 'all' && selectedCategory === 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedType('all')}
+                    className={`rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition ${
+                      selectedType === 'income'
+                        ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                        : 'border-rose-500/40 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                    }`}
+                  >
+                    {selectedType === 'income' ? 'Receitas ×' : 'Despesas ×'}
+                  </button>
+                )}
                 {selectedCategory !== 'all' && (
                   <button
                     type="button"
@@ -431,7 +514,10 @@ export function App() {
 
               <select
                 value={selectedType}
-                onChange={(e) => setSelectedType(e.target.value as 'all' | TransactionType)}
+                onChange={(e) => {
+                  setReservedOnly(false);
+                  setSelectedType(e.target.value as 'all' | TransactionType);
+                }}
                 className="rounded-xl border border-slate-700 bg-[#090d18] px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
               >
                 <option value="all">Todos os tipos</option>
@@ -441,7 +527,10 @@ export function App() {
 
               <select
                 value={selectedCategory}
-                onChange={(e) => setSelectedCategory(e.target.value as 'all' | Category)}
+                onChange={(e) => {
+                  setReservedOnly(false);
+                  setSelectedCategory(e.target.value as 'all' | Category);
+                }}
                 className="rounded-xl border border-slate-700 bg-[#090d18] px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
               >
                 <option value="all">Todas categorias</option>
@@ -453,6 +542,38 @@ export function App() {
               </select>
             </div>
           </div>
+
+          {reservedOnly && (
+            <div className="mt-4 grid grid-cols-1 gap-3 rounded-xl border border-violet-500/25 bg-violet-500/5 p-3.5 sm:grid-cols-2 lg:grid-cols-4">
+              {goals.map((g) => (
+                <div key={g.id} className="rounded-lg border border-slate-800 bg-[#0a0f1d] p-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-200">{g.title}</span>
+                    <span
+                      className="h-2 w-2 rounded-full"
+                      style={{ backgroundColor: g.color }}
+                    />
+                  </div>
+                  <p className="mt-1 font-mono text-sm font-bold text-violet-300">
+                    {formatBRL(g.savedAmount)}
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Meta: {formatBRL(g.targetAmount)}
+                  </p>
+                </div>
+              ))}
+              <div className="rounded-lg border border-slate-800 bg-[#0a0f1d] p-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-medium text-slate-200">Investimentos</span>
+                  <span className="h-2 w-2 rounded-full bg-indigo-400" />
+                </div>
+                <p className="mt-1 font-mono text-sm font-bold text-indigo-300">
+                  {formatBRL(reservedBalances.investmentsTotal)}
+                </p>
+                <p className="text-[11px] text-slate-500">Categoria Investimentos</p>
+              </div>
+            </div>
+          )}
 
           <div className="mt-4 overflow-x-auto">
             {filteredTransactions.length === 0 ? (
