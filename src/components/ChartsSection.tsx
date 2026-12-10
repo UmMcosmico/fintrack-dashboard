@@ -5,9 +5,16 @@ import { formatBRL, formatMonthLabel } from '../utils/format';
 interface ChartsSectionProps {
   allTransactions: Transaction[];
   filteredTransactions: Transaction[];
+  selectedCategory: 'all' | Category;
+  onSelectCategory: (category: Category) => void;
 }
 
-export function ChartsSection({ allTransactions, filteredTransactions }: ChartsSectionProps) {
+export function ChartsSection({
+  allTransactions,
+  filteredTransactions,
+  selectedCategory,
+  onSelectCategory,
+}: ChartsSectionProps) {
   const [hoveredMonth, setHoveredMonth] = useState<string | null>(null);
   const [hoveredCat, setHoveredCat] = useState<Category | null>(null);
 
@@ -111,7 +118,9 @@ export function ChartsSection({ allTransactions, filteredTransactions }: ChartsS
       {/* Gráfico Donut por Categoria */}
       <div className="rounded-2xl border border-slate-800/80 bg-[#0d1222]/85 p-5 lg:col-span-2">
         <h2 className="text-base font-semibold text-white">Despesas por Categoria</h2>
-        <p className="text-xs text-slate-400">Distribuição do período filtrado</p>
+        <p className="text-xs text-slate-400">
+          Clique em uma categoria para ver suas transações
+        </p>
 
         {categoryData.length === 0 ? (
           <div className="flex h-52 items-center justify-center text-sm text-slate-500">
@@ -134,7 +143,7 @@ export function ChartsSection({ allTransactions, filteredTransactions }: ChartsS
                   const dashLength = percent * circumference;
                   const dashOffset = -cumulativePercent * circumference;
                   cumulativePercent += percent;
-                  const isActive = hoveredCat === item.category;
+                  const isActive = hoveredCat === item.category || selectedCategory === item.category;
 
                   return (
                     <circle
@@ -150,6 +159,7 @@ export function ChartsSection({ allTransactions, filteredTransactions }: ChartsS
                       className="cursor-pointer transition-all duration-200"
                       onMouseEnter={() => setHoveredCat(item.category)}
                       onMouseLeave={() => setHoveredCat(null)}
+                      onClick={() => onSelectCategory(item.category)}
                     />
                   );
                 })}
@@ -169,12 +179,18 @@ export function ChartsSection({ allTransactions, filteredTransactions }: ChartsS
             <ul className="w-full space-y-2 text-xs">
               {categoryData.slice(0, 6).map((item) => {
                 const pct = Math.round((item.amount / totalExpenses) * 100);
+                const isSelected = selectedCategory === item.category;
                 return (
                   <li
                     key={item.category}
                     onMouseEnter={() => setHoveredCat(item.category)}
                     onMouseLeave={() => setHoveredCat(null)}
-                    className="flex cursor-pointer items-center justify-between rounded-lg px-2 py-1 transition hover:bg-slate-800/60"
+                    onClick={() => onSelectCategory(item.category)}
+                    className={`flex cursor-pointer items-center justify-between rounded-lg px-2 py-1.5 transition ${
+                      isSelected
+                        ? 'bg-indigo-500/20 ring-1 ring-indigo-500/50'
+                        : 'hover:bg-slate-800/60'
+                    }`}
                   >
                     <span className="flex items-center gap-2 text-slate-200">
                       <span

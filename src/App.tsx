@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Download,
   Pencil,
@@ -48,6 +48,7 @@ export function App() {
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const transactionsSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
@@ -58,24 +59,30 @@ export function App() {
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [transactions]);
 
+  const chartTransactions = useMemo(() => {
+    return transactions.filter((t) => {
+      if (selectedMonth !== 'all' && !t.date.startsWith(selectedMonth)) return false;
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        const hit =
+          t.title.toLowerCase().includes(q) ||
+          t.category.toLowerCase().includes(q) ||
+          (t.note ?? '').toLowerCase().includes(q);
+        if (!hit) return false;
+      }
+      return true;
+    });
+  }, [transactions, selectedMonth, search]);
+
   const filteredTransactions = useMemo(() => {
-    return transactions
+    return chartTransactions
       .filter((t) => {
-        if (selectedMonth !== 'all' && !t.date.startsWith(selectedMonth)) return false;
         if (selectedType !== 'all' && t.type !== selectedType) return false;
         if (selectedCategory !== 'all' && t.category !== selectedCategory) return false;
-        if (search.trim()) {
-          const q = search.toLowerCase();
-          const hit =
-            t.title.toLowerCase().includes(q) ||
-            t.category.toLowerCase().includes(q) ||
-            (t.note ?? '').toLowerCase().includes(q);
-          if (!hit) return false;
-        }
         return true;
       })
       .sort((a, b) => b.date.localeCompare(a.date));
-  }, [transactions, selectedMonth, selectedType, selectedCategory, search]);
+  }, [chartTransactions, selectedType, selectedCategory]);
 
   const totals = useMemo(() => {
     let income = 0;
@@ -123,6 +130,17 @@ export function App() {
     setSelectedType('all');
     setSelectedCategory('all');
     setSearch('');
+  }
+
+  function handleSelectChartCategory(category: Category) {
+    if (selectedCategory === category) {
+      setSelectedCategory('all');
+      setSelectedType('all');
+      return;
+    }
+    setSelectedCategory(category);
+    setSelectedType('expense');
+    transactionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   return (
@@ -179,17 +197,36 @@ export function App() {
         {/* Interactive Charts */}
         <ChartsSection
           allTransactions={transactions}
-          filteredTransactions={filteredTransactions}
+          filteredTransactions={chartTransactions}
+          selectedCategory={selectedCategory}
+          onSelectCategory={handleSelectChartCategory}
         />
 
         {/* Budgets */}
         <BudgetPanel budgets={DEFAULT_BUDGETS} filteredTransactions={filteredTransactions} />
 
         {/* Transactions Table & Filters */}
-        <section className="rounded-2xl border border-slate-800/80 bg-[#0d1222]/85 p-5">
+        <section
+          ref={transactionsSectionRef}
+          className="scroll-mt-6 rounded-2xl border border-slate-800/80 bg-[#0d1222]/85 p-5"
+        >
           <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
             <div>
-              <h2 className="text-base font-semibold text-white">Transações</h2>
+              <div className="flex items-center gap-2">
+                <h2 className="text-base font-semibold text-white">Transações</h2>
+                {selectedCategory !== 'all' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedCategory('all');
+                      setSelectedType('all');
+                    }}
+                    className="rounded-full border border-indigo-500/40 bg-indigo-500/15 px-2.5 py-0.5 text-[11px] font-medium text-indigo-300 transition hover:bg-indigo-500/25"
+                  >
+                    {selectedCategory} ×
+                  </button>
+                )}
+              </div>
               <p className="text-xs text-slate-400">
                 {filteredTransactions.length} registro(s) encontrado(s)
               </p>
