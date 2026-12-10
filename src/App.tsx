@@ -7,10 +7,12 @@ import {
   Search,
   Sparkles,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { BudgetPanel } from './components/BudgetPanel';
 import { ChartsSection } from './components/ChartsSection';
 import { GoalModal, type GoalModalMode } from './components/GoalModal';
+import { ImportModal } from './components/ImportModal';
 import { SummaryCards, type SummaryCardKey } from './components/SummaryCards';
 import { TransactionModal } from './components/TransactionModal';
 import {
@@ -82,6 +84,7 @@ export function App() {
   const [reservedOnly, setReservedOnly] = useState(false);
   const [activeBudgetTab, setActiveBudgetTab] = useState<'budgets' | 'goals'>('budgets');
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
   const [goalModalMode, setGoalModalMode] = useState<GoalModalMode | null>(null);
   const transactionsSectionRef = useRef<HTMLElement | null>(null);
@@ -230,6 +233,17 @@ export function App() {
     setIsModalOpen(true);
   }
 
+  function handleImportTransactions(items: Array<Omit<Transaction, 'id'>>) {
+    const imported: Transaction[] = items.map((item, idx) => ({
+      ...item,
+      id:
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `tx-imp-${Date.now()}-${idx}`,
+    }));
+    setTransactions((prev) => [...imported, ...prev]);
+  }
+
   function handleResetDemo() {
     setTransactions(createSeedTransactions());
     setBudgets(DEFAULT_BUDGETS);
@@ -374,6 +388,13 @@ export function App() {
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsImportOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-500/40 bg-indigo-500/15 px-3.5 py-2 text-xs font-medium text-indigo-200 transition hover:bg-indigo-500/25"
+            >
+              <Upload className="h-3.5 w-3.5" /> Importar Fatura/Extrato
+            </button>
             <button
               type="button"
               onClick={() => exportTransactionsCSV(filteredTransactions)}
@@ -681,6 +702,13 @@ export function App() {
         onClose={() => setGoalModalMode(null)}
         onSaveBudget={handleSaveBudget}
         onSaveGoal={handleSaveGoal}
+      />
+
+      <ImportModal
+        isOpen={isImportOpen}
+        existingTransactions={transactions}
+        onClose={() => setIsImportOpen(false)}
+        onImport={handleImportTransactions}
       />
     </div>
   );

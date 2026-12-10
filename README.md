@@ -4,11 +4,12 @@ Aplicação web moderna em **React + TypeScript + Tailwind CSS** para controle d
 
 ## Funcionalidades
 
-- **Indicadores em tempo real (KPIs):** Saldo do período, Receitas, Despesas e Taxa de Economia (%).
+- **Indicadores interativos (KPIs):** Saldo Disponível, Dinheiro Guardado (Objetivos + Investimentos), Receitas, Despesas e Taxa de Economia — todos clicáveis para detalhamento imediato.
+- **Importação de Fatura/Extrato (CSV e OFX):** arraste e solte arquivos de bancos brasileiros (Nubank, Inter, Itaú, Bradesco, C6, BB, Caixa), com auto-categorização inteligente, detecção de duplicatas e pré-visualização editável 100% no navegador.
 - **Gráficos interativos em SVG:**
   - *Receitas vs. Despesas* por mês com tooltip de valores em `R$`.
-  - *Despesas por Categoria* (gráfico Donut) com destaque ao passar o mouse e percentuais.
-- **Metas de Orçamento:** acompanhamento visual por categoria com alertas automáticos de limite.
+  - *Despesas por Categoria* (gráfico Donut) clicável para filtrar as transações da categoria.
+- **Orçamento Mensal e Objetivos de Economia:** metas mensais editáveis (sempre por mês de referência) + objetivos como *Viagem* e *Reserva de Emergência* com aportes sincronizados automaticamente ao saldo.
 - **CRUD Completo:** adicionar, editar e excluir receitas e despesas com validação de campos.
 - **Filtros combinados:** busca por texto + mês + tipo + categoria.
 - **Persistência e Exportação:** salva automaticamente no navegador (`localStorage`) e exporta o extrato filtrado em **CSV** compatível com Excel.
