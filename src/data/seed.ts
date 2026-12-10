@@ -1,4 +1,4 @@
-import type { CategoryBudget, Transaction } from '../types';
+import type { CategoryBudget, SavingsGoal, Transaction } from '../types';
 
 function monthStr(monthsAgo: number, day: number): string {
   const now = new Date();
@@ -15,6 +15,25 @@ export const DEFAULT_BUDGETS: CategoryBudget[] = [
   { category: 'Transporte', limit: 450 },
   { category: 'Lazer', limit: 400 },
   { category: 'Educação', limit: 350 },
+];
+
+export const DEFAULT_SAVINGS_GOALS: SavingsGoal[] = [
+  {
+    id: 'goal-1',
+    title: 'Viagem de Férias',
+    targetAmount: 4500,
+    savedAmount: 1650,
+    deadline: '2027-07-01',
+    color: '#22d3ee',
+  },
+  {
+    id: 'goal-2',
+    title: 'Reserva de Emergência',
+    targetAmount: 12000,
+    savedAmount: 5400,
+    deadline: '2027-12-01',
+    color: '#34d399',
+  },
 ];
 
 export function createSeedTransactions(): Transaction[] {

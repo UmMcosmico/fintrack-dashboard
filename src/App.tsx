@@ -10,13 +10,20 @@ import {
 } from 'lucide-react';
 import { BudgetPanel } from './components/BudgetPanel';
 import { ChartsSection } from './components/ChartsSection';
+import { GoalModal, type GoalModalMode } from './components/GoalModal';
 import { SummaryCards } from './components/SummaryCards';
 import { TransactionModal } from './components/TransactionModal';
-import { createSeedTransactions, DEFAULT_BUDGETS } from './data/seed';
+import {
+  createSeedTransactions,
+  DEFAULT_BUDGETS,
+  DEFAULT_SAVINGS_GOALS,
+} from './data/seed';
 import {
   ALL_CATEGORIES,
   CATEGORY_COLORS,
   type Category,
+  type CategoryBudget,
+  type SavingsGoal,
   type Transaction,
   type TransactionType,
 } from './types';
@@ -28,6 +35,8 @@ import {
 } from './utils/format';
 
 const STORAGE_KEY = 'fintrack:transactions:v1';
+const BUDGETS_KEY = 'fintrack:budgets:v1';
+const GOALS_KEY = 'fintrack:goals:v1';
 
 function loadInitialTransactions(): Transaction[] {
   try {
@@ -40,24 +49,67 @@ function loadInitialTransactions(): Transaction[] {
   }
 }
 
+function loadInitialBudgets(): CategoryBudget[] {
+  try {
+    const raw = localStorage.getItem(BUDGETS_KEY);
+    if (!raw) return DEFAULT_BUDGETS;
+    const parsed = JSON.parse(raw) as CategoryBudget[];
+    return Array.isArray(parsed) ? parsed : DEFAULT_BUDGETS;
+  } catch {
+    return DEFAULT_BUDGETS;
+  }
+}
+
+function loadInitialGoals(): SavingsGoal[] {
+  try {
+    const raw = localStorage.getItem(GOALS_KEY);
+    if (!raw) return DEFAULT_SAVINGS_GOALS;
+    const parsed = JSON.parse(raw) as SavingsGoal[];
+    return Array.isArray(parsed) ? parsed : DEFAULT_SAVINGS_GOALS;
+  } catch {
+    return DEFAULT_SAVINGS_GOALS;
+  }
+}
+
 export function App() {
   const [transactions, setTransactions] = useState<Transaction[]>(loadInitialTransactions);
+  const [budgets, setBudgets] = useState<CategoryBudget[]>(loadInitialBudgets);
+  const [goals, setGoals] = useState<SavingsGoal[]>(loadInitialGoals);
   const [search, setSearch] = useState('');
   const [selectedMonth, setSelectedMonth] = useState<string>('all');
   const [selectedType, setSelectedType] = useState<'all' | TransactionType>('all');
   const [selectedCategory, setSelectedCategory] = useState<'all' | Category>('all');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
+  const [goalModalMode, setGoalModalMode] = useState<GoalModalMode | null>(null);
   const transactionsSectionRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
   }, [transactions]);
 
+  useEffect(() => {
+    localStorage.setItem(BUDGETS_KEY, JSON.stringify(budgets));
+  }, [budgets]);
+
+  useEffect(() => {
+    localStorage.setItem(GOALS_KEY, JSON.stringify(goals));
+  }, [goals]);
+
   const availableMonths = useMemo(() => {
     const set = new Set(transactions.map((t) => t.date.slice(0, 7)));
     return Array.from(set).sort((a, b) => b.localeCompare(a));
   }, [transactions]);
+
+  // Metas mensais sempre usam 1 único mês (o filtrado ou o mês mais recente disponível)
+  const budgetReferenceMonth = useMemo(() => {
+    if (selectedMonth !== 'all') return selectedMonth;
+    return availableMonths[0] ?? new Date().toISOString().slice(0, 7);
+  }, [selectedMonth, availableMonths]);
+
+  const budgetMonthTransactions = useMemo(() => {
+    return transactions.filter((t) => t.date.startsWith(budgetReferenceMonth));
+  }, [transactions, budgetReferenceMonth]);
 
   const chartTransactions = useMemo(() => {
     return transactions.filter((t) => {
@@ -126,10 +178,48 @@ export function App() {
 
   function handleResetDemo() {
     setTransactions(createSeedTransactions());
+    setBudgets(DEFAULT_BUDGETS);
+    setGoals(DEFAULT_SAVINGS_GOALS);
     setSelectedMonth('all');
     setSelectedType('all');
     setSelectedCategory('all');
     setSearch('');
+  }
+
+  function handleSaveBudget(budget: CategoryBudget) {
+    setBudgets((prev) => {
+      const exists = prev.some((b) => b.category === budget.category);
+      if (exists) {
+        return prev.map((b) => (b.category === budget.category ? budget : b));
+      }
+      return [...prev, budget];
+    });
+  }
+
+  function handleDeleteBudget(category: Category) {
+    setBudgets((prev) => prev.filter((b) => b.category !== category));
+  }
+
+  function handleSaveGoal(data: Omit<SavingsGoal, 'id'>, existingId?: string) {
+    if (existingId) {
+      setGoals((prev) => prev.map((g) => (g.id === existingId ? { ...data, id: existingId } : g)));
+    } else {
+      const id =
+        typeof crypto !== 'undefined' && 'randomUUID' in crypto
+          ? crypto.randomUUID()
+          : `goal-${Date.now()}`;
+      setGoals((prev) => [...prev, { ...data, id }]);
+    }
+  }
+
+  function handleDeleteGoal(id: string) {
+    setGoals((prev) => prev.filter((g) => g.id !== id));
+  }
+
+  function handleDepositGoal(id: string, amount: number) {
+    setGoals((prev) =>
+      prev.map((g) => (g.id === id ? { ...g, savedAmount: g.savedAmount + amount } : g))
+    );
   }
 
   function handleSelectChartCategory(category: Category) {
@@ -202,8 +292,20 @@ export function App() {
           onSelectCategory={handleSelectChartCategory}
         />
 
-        {/* Budgets */}
-        <BudgetPanel budgets={DEFAULT_BUDGETS} filteredTransactions={filteredTransactions} />
+        {/* Budgets & Savings Goals */}
+        <BudgetPanel
+          budgets={budgets}
+          goals={goals}
+          monthlyTransactions={budgetMonthTransactions}
+          referenceMonth={budgetReferenceMonth}
+          onAddBudget={() => setGoalModalMode({ kind: 'budget' })}
+          onEditBudget={(b) => setGoalModalMode({ kind: 'budget', editing: b })}
+          onDeleteBudget={handleDeleteBudget}
+          onAddGoal={() => setGoalModalMode({ kind: 'savings' })}
+          onEditGoal={(g) => setGoalModalMode({ kind: 'savings', editing: g })}
+          onDeleteGoal={handleDeleteGoal}
+          onDepositGoal={handleDepositGoal}
+        />
 
         {/* Transactions Table & Filters */}
         <section
@@ -381,6 +483,13 @@ export function App() {
         editing={editingTx}
         onClose={() => setIsModalOpen(false)}
         onSave={handleSaveTransaction}
+      />
+
+      <GoalModal
+        mode={goalModalMode}
+        onClose={() => setGoalModalMode(null)}
+        onSaveBudget={handleSaveBudget}
+        onSaveGoal={handleSaveGoal}
       />
     </div>
   );

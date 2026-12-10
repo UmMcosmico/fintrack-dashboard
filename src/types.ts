@@ -27,6 +27,15 @@ export interface CategoryBudget {
   limit: number;
 }
 
+export interface SavingsGoal {
+  id: string;
+  title: string;
+  targetAmount: number;
+  savedAmount: number;
+  deadline?: string; // YYYY-MM-DD
+  color: string;
+}
+
 export const CATEGORY_COLORS: Record<Category, string> = {
   Salário: '#34d399',
   Freelance: '#22d3ee',
