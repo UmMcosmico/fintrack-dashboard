@@ -4,6 +4,7 @@ export type Category =
   | 'Salário'
   | 'Freelance'
   | 'Investimentos'
+  | 'Objetivos'
   | 'Moradia'
   | 'Alimentação'
   | 'Transporte'
@@ -20,6 +21,7 @@ export interface Transaction {
   category: Category;
   date: string; // YYYY-MM-DD
   note?: string;
+  goalId?: string;
 }
 
 export interface CategoryBudget {
@@ -40,6 +42,7 @@ export const CATEGORY_COLORS: Record<Category, string> = {
   Salário: '#34d399',
   Freelance: '#22d3ee',
   Investimentos: '#818cf8',
+  Objetivos: '#06b6d4',
   Moradia: '#f472b6',
   Alimentação: '#fb923c',
   Transporte: '#facc15',
@@ -57,12 +60,14 @@ export const EXPENSE_CATEGORIES: Category[] = [
   'Saúde',
   'Lazer',
   'Educação',
+  'Objetivos',
   'Outros',
 ];
 export const ALL_CATEGORIES: Category[] = [
   'Salário',
   'Freelance',
   'Investimentos',
+  'Objetivos',
   'Moradia',
   'Alimentação',
   'Transporte',

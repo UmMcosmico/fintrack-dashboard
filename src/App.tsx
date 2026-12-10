@@ -139,19 +139,42 @@ export function App() {
   const totals = useMemo(() => {
     let income = 0;
     let expense = 0;
+    let savedInGoals = 0;
     for (const t of filteredTransactions) {
-      if (t.type === 'income') income += t.amount;
-      else expense += t.amount;
+      if (t.type === 'income') {
+        income += t.amount;
+      } else {
+        expense += t.amount;
+        if (t.category === 'Objetivos' || t.goalId) {
+          savedInGoals += t.amount;
+        }
+      }
     }
+    // Qualquer despesa ou aporte em objetivo sai do saldo disponível
     const balance = income - expense;
-    const savingsRate = income > 0 ? Math.max(0, ((income - expense) / income) * 100) : 0;
+    // Aportes em objetivos contam como economia na taxa de economia
+    const effectiveSavings = balance + savedInGoals;
+    const savingsRate = income > 0 ? Math.max(0, (effectiveSavings / income) * 100) : 0;
     return { income, expense, balance, savingsRate };
   }, [filteredTransactions]);
 
   function handleSaveTransaction(data: Omit<Transaction, 'id'>, existingId?: string) {
     if (existingId) {
+      const previous = transactions.find((t) => t.id === existingId);
+      if (previous?.goalId && previous.amount !== data.amount) {
+        const diff = data.amount - previous.amount;
+        setGoals((prev) =>
+          prev.map((g) =>
+            g.id === previous.goalId
+              ? { ...g, savedAmount: Math.max(0, g.savedAmount + diff) }
+              : g
+          )
+        );
+      }
       setTransactions((prev) =>
-        prev.map((t) => (t.id === existingId ? { ...data, id: existingId } : t))
+        prev.map((t) =>
+          t.id === existingId ? { ...data, id: existingId, goalId: previous?.goalId } : t
+        )
       );
     } else {
       const id =
@@ -163,6 +186,16 @@ export function App() {
   }
 
   function handleDelete(id: string) {
+    const target = transactions.find((t) => t.id === id);
+    if (target?.goalId) {
+      setGoals((prev) =>
+        prev.map((g) =>
+          g.id === target.goalId
+            ? { ...g, savedAmount: Math.max(0, g.savedAmount - target.amount) }
+            : g
+        )
+      );
+    }
     setTransactions((prev) => prev.filter((t) => t.id !== id));
   }
 
@@ -217,9 +250,36 @@ export function App() {
   }
 
   function handleDepositGoal(id: string, amount: number) {
+    const goal = goals.find((g) => g.id === id);
+    if (!goal || amount <= 0) return;
+
     setGoals((prev) =>
       prev.map((g) => (g.id === id ? { ...g, savedAmount: g.savedAmount + amount } : g))
     );
+
+    const txId =
+      typeof crypto !== 'undefined' && 'randomUUID' in crypto
+        ? crypto.randomUUID()
+        : `tx-goal-${Date.now()}`;
+
+    const depositDate =
+      selectedMonth !== 'all'
+        ? `${selectedMonth}-${String(new Date().getDate()).padStart(2, '0')}`
+        : new Date().toISOString().slice(0, 10);
+
+    setTransactions((prev) => [
+      {
+        id: txId,
+        title: `Aporte: ${goal.title}`,
+        amount,
+        type: 'expense',
+        category: 'Objetivos',
+        date: depositDate,
+        note: `Guardado no objetivo "${goal.title}"`,
+        goalId: goal.id,
+      },
+      ...prev,
+    ]);
   }
 
   function handleSelectChartCategory(category: Category) {

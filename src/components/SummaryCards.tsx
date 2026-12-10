@@ -11,9 +11,9 @@ interface SummaryCardsProps {
 export function SummaryCards({ income, expense, balance, savingsRate }: SummaryCardsProps) {
   const cards = [
     {
-      label: 'Saldo do Período',
+      label: 'Saldo Disponível',
       value: formatBRL(balance),
-      hint: balance >= 0 ? 'Positivo no período' : 'Atenção: saldo negativo',
+      hint: balance >= 0 ? 'Livre após despesas e aportes' : 'Atenção: saldo negativo',
       icon: Wallet,
       accent: balance >= 0 ? 'text-indigo-400 bg-indigo-500/15 border-indigo-500/30' : 'text-rose-400 bg-rose-500/15 border-rose-500/30',
       valueColor: balance >= 0 ? 'text-white' : 'text-rose-400',
