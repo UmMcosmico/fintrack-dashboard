@@ -136,6 +136,14 @@ export function App() {
       .sort((a, b) => b.date.localeCompare(a.date));
   }, [chartTransactions, selectedType, selectedCategory]);
 
+  const reservedBalances = useMemo(() => {
+    const goalsSaved = goals.reduce((acc, g) => acc + g.savedAmount, 0);
+    const investmentsTotal = transactions
+      .filter((t) => t.category === 'Investimentos')
+      .reduce((acc, t) => acc + t.amount, 0);
+    return { goalsSaved, investmentsTotal };
+  }, [goals, transactions]);
+
   const totals = useMemo(() => {
     let income = 0;
     let expense = 0;
@@ -341,6 +349,8 @@ export function App() {
           income={totals.income}
           expense={totals.expense}
           balance={totals.balance}
+          goalsSaved={reservedBalances.goalsSaved}
+          investmentsTotal={reservedBalances.investmentsTotal}
           savingsRate={totals.savingsRate}
         />
 

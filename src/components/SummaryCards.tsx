@@ -1,22 +1,44 @@
-import { ArrowDownRight, ArrowUpRight, PiggyBank, Wallet } from 'lucide-react';
+import { ArrowDownRight, ArrowUpRight, Landmark, PiggyBank, Wallet } from 'lucide-react';
 import { formatBRL } from '../utils/format';
 
 interface SummaryCardsProps {
   income: number;
   expense: number;
   balance: number;
+  goalsSaved: number;
+  investmentsTotal: number;
   savingsRate: number;
 }
 
-export function SummaryCards({ income, expense, balance, savingsRate }: SummaryCardsProps) {
+export function SummaryCards({
+  income,
+  expense,
+  balance,
+  goalsSaved,
+  investmentsTotal,
+  savingsRate,
+}: SummaryCardsProps) {
+  const reservedTotal = goalsSaved + investmentsTotal;
+
   const cards = [
     {
       label: 'Saldo Disponível',
       value: formatBRL(balance),
       hint: balance >= 0 ? 'Livre após despesas e aportes' : 'Atenção: saldo negativo',
       icon: Wallet,
-      accent: balance >= 0 ? 'text-indigo-400 bg-indigo-500/15 border-indigo-500/30' : 'text-rose-400 bg-rose-500/15 border-rose-500/30',
+      accent:
+        balance >= 0
+          ? 'text-indigo-400 bg-indigo-500/15 border-indigo-500/30'
+          : 'text-rose-400 bg-rose-500/15 border-rose-500/30',
       valueColor: balance >= 0 ? 'text-white' : 'text-rose-400',
+    },
+    {
+      label: 'Dinheiro Guardado',
+      value: formatBRL(reservedTotal),
+      hint: `Objetivos ${formatBRL(goalsSaved)} · Invest. ${formatBRL(investmentsTotal)}`,
+      icon: Landmark,
+      accent: 'text-violet-400 bg-violet-500/15 border-violet-500/30',
+      valueColor: 'text-violet-300',
     },
     {
       label: 'Receitas',
@@ -29,7 +51,7 @@ export function SummaryCards({ income, expense, balance, savingsRate }: SummaryC
     {
       label: 'Despesas',
       value: formatBRL(expense),
-      hint: 'Saídas registradas',
+      hint: 'Saídas e aportes',
       icon: ArrowDownRight,
       accent: 'text-rose-400 bg-rose-500/15 border-rose-500/30',
       valueColor: 'text-rose-300',
@@ -45,7 +67,7 @@ export function SummaryCards({ income, expense, balance, savingsRate }: SummaryC
   ];
 
   return (
-    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
       {cards.map((card) => {
         const Icon = card.icon;
         return (
