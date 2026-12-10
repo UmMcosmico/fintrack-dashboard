@@ -36,40 +36,40 @@ import {
   formatMonthLabel,
 } from './utils/format';
 
-const STORAGE_KEY = 'fintrack:transactions:v1';
-const BUDGETS_KEY = 'fintrack:budgets:v1';
-const GOALS_KEY = 'fintrack:goals:v1';
+const STORAGE_KEY = 'fintrack:transactions:v2';
+const BUDGETS_KEY = 'fintrack:budgets:v2';
+const GOALS_KEY = 'fintrack:goals:v2';
 
 function loadInitialTransactions(): Transaction[] {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createSeedTransactions();
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as Transaction[];
-    return Array.isArray(parsed) ? parsed : createSeedTransactions();
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return createSeedTransactions();
+    return [];
   }
 }
 
 function loadInitialBudgets(): CategoryBudget[] {
   try {
     const raw = localStorage.getItem(BUDGETS_KEY);
-    if (!raw) return DEFAULT_BUDGETS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as CategoryBudget[];
-    return Array.isArray(parsed) ? parsed : DEFAULT_BUDGETS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_BUDGETS;
+    return [];
   }
 }
 
 function loadInitialGoals(): SavingsGoal[] {
   try {
     const raw = localStorage.getItem(GOALS_KEY);
-    if (!raw) return DEFAULT_SAVINGS_GOALS;
+    if (!raw) return [];
     const parsed = JSON.parse(raw) as SavingsGoal[];
-    return Array.isArray(parsed) ? parsed : DEFAULT_SAVINGS_GOALS;
+    return Array.isArray(parsed) ? parsed : [];
   } catch {
-    return DEFAULT_SAVINGS_GOALS;
+    return [];
   }
 }
 
@@ -248,6 +248,18 @@ export function App() {
     setTransactions(createSeedTransactions());
     setBudgets(DEFAULT_BUDGETS);
     setGoals(DEFAULT_SAVINGS_GOALS);
+    setReservedOnly(false);
+    setSelectedMonth('all');
+    setSelectedType('all');
+    setSelectedCategory('all');
+    setSearch('');
+  }
+
+  function handleClearAll() {
+    setTransactions([]);
+    setBudgets([]);
+    setGoals([]);
+    setReservedOnly(false);
     setSelectedMonth('all');
     setSelectedType('all');
     setSelectedCategory('all');
@@ -406,10 +418,20 @@ export function App() {
               type="button"
               onClick={handleResetDemo}
               className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-900/70 px-3.5 py-2 text-xs font-medium text-slate-300 transition hover:border-slate-600 hover:bg-slate-800"
-              title="Restaurar dados de demonstração"
+              title="Carregar dados de demonstração"
             >
               <RotateCcw className="h-3.5 w-3.5" /> Dados Demo
             </button>
+            {(transactions.length > 0 || budgets.length > 0 || goals.length > 0) && (
+              <button
+                type="button"
+                onClick={handleClearAll}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2 text-xs font-medium text-rose-300 transition hover:bg-rose-500/20"
+                title="Zerar todos os dados"
+              >
+                <Trash2 className="h-3.5 w-3.5" /> Limpar Tudo
+              </button>
+            )}
             <button
               type="button"
               onClick={handleOpenNew}
